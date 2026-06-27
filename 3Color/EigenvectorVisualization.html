@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eigenvector Visualization</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .graph-node {
+            stroke: #fff;
+            stroke-width: 2px;
+        }
+        .graph-link {
+            stroke: #999;
+            stroke-opacity: 0.6;
+        }
+        .axis path,
+        .axis line {
+            stroke: #9ca3af;
+        }
+        .axis text {
+            fill: #4b5563;
+            font-size: 12px;
+        }
+        .zero-line {
+            stroke: #ef4444; /* red-500 */
+            stroke-width: 1.5px;
+            stroke-dasharray: 4 4;
+        }
+        .eigen-list-item {
+            cursor: pointer;
+            padding: 2px 8px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+        }
+        .eigen-list-item:hover {
+            background-color: #e5e7eb; /* gray-200 */
+        }
+        .eigen-list-item.active {
+            background-color: #dbeafe; /* blue-100 */
+            font-weight: 600;
+            color: #1d4ed8; /* blue-700 */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 flex flex-col h-screen">
+
+    <header class="bg-white shadow-md p-4">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-gray-700">Eigenvector Visualization</h1>
+            <button id="generate-btn" class="px-6 py-2 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-opacity-75 transition-transform transform hover:scale-105">
+                Generate New Graph
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-grow container mx-auto p-4 grid grid-cols-1 lg:grid-cols-2 gap-6" style="min-height: 0;">
+        <div class="bg-white rounded-lg shadow-lg p-4 flex flex-col">
+            <h2 class="text-xl font-semibold mb-2 text-center">3-Colorable Graph</h2>
+            <div id="graph-container" class="flex-grow w-full h-full"></div>
+        </div>
+        <div class="bg-white rounded-lg shadow-lg p-4 flex flex-col">
+            <h2 class="text-xl font-semibold mb-2 text-center">Eigenvector Visualization</h2>
+            <div id="eigen-list-container" class="text-xs text-center text-gray-600 mb-2 overflow-y-auto border-b pb-2" style="max-height: 150px;"></div>
+            <div id="eigenvector-container" class="flex-grow w-full h-full"></div>
+        </div>
+    </main>
+
+    <script>
+        // --- Global state for D3 elements ---
+        const viz = {};
+
+        // --- Main Control ---
+        const generateBtn = document.getElementById('generate-btn');
+        generateBtn.addEventListener('click', runVisualization);
+
+        function runVisualization() {
+            // Configuration
+            const numNodes = 100;
+            const edgeProbability = 0.1;
+
+            // 1. Generate a 3-colorable graph
+            let graph = null;
+            let attempts = 0;
+            while (!graph && attempts < 100) {
+                const candidateGraph = generatePlantedGraph(numNodes, edgeProbability);
+                if (isConnected(candidateGraph) && !isBipartite(candidateGraph)) {
+                    graph = candidateGraph;
+                }
+                attempts++;
+            }
+
+            if (!graph) {
+                console.error("Could not generate a valid graph.");
+                alert("Could not generate a valid non-bipartite, connected graph. Please try again.");
+                return;
+            }
+
+            // 2. Calculate eigenvalues and eigenvectors
+            const adjMatrix = getAdjacencyMatrix(graph.nodes, graph.edges);
+            const eigs = math.eigs(adjMatrix);
+            
+            // 3. Pair eigenvalues with eigenvectors and sort
+            const eigenPairs = eigs.values.map((value, i) => ({
+                value: +value.toFixed(4),
+                vector: eigs.eigenvectors[i].vector 
+            })).sort((a, b) => a.value - b.value);
+            
+            // 4. Render visualizations
+            drawGraph(graph);
+            displayEigenvalueList(eigenPairs, graph.nodes);
+            // Initially draw the eigenvector for the smallest eigenvalue
+            drawEigenvector(eigenPairs[0], graph.nodes); 
+        }
+
+        // --- Graph Generation Logic ---
+        function generatePlantedGraph(n, p) {
+            const nodes = Array.from({ length: n }, (_, i) => ({ id: i, color: Math.floor(Math.random() * 3) }));
+            const edges = [];
+            const shuffledNodes = d3.shuffle(nodes.map(n => n.id));
+            const connected = new Set([shuffledNodes[0]]);
+            for (let i = 1; i < shuffledNodes.length; i++) {
+                const u = shuffledNodes[i];
+                const uColor = nodes[u].color;
+                const candidates = Array.from(connected).filter(v => nodes[v].color !== uColor);
+                if (candidates.length > 0) {
+                    const v = candidates[Math.floor(Math.random() * candidates.length)];
+                    edges.push({ source: u, target: v });
+                }
+                connected.add(u);
+            }
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    if (nodes[i].color !== nodes[j].color && Math.random() < p) {
+                        if (!edges.some(e => (e.source === i && e.target === j) || (e.source === j && e.target === i))) {
+                            edges.push({ source: i, target: j });
+                        }
+                    }
+                }
+            }
+            return { nodes, edges };
+        }
+        
+        function isConnected(graph) {
+            if (graph.nodes.length <= 1) return true;
+            if (graph.edges.length === 0) return false;
+            const n = graph.nodes.length;
+            const adj = Array.from({ length: n }, () => []);
+            graph.edges.forEach(edge => {
+                const u = typeof edge.source === 'object' ? edge.source.id : edge.source;
+                const v = typeof edge.target === 'object' ? edge.target.id : edge.target;
+                adj[u].push(v);
+                adj[v].push(u);
+            });
+            const visited = new Set();
+            const queue = [0];
+            visited.add(0);
+            let head = 0;
+            while (head < queue.length) {
+                const u = queue[head++];
+                for (const v of adj[u]) {
+                    if (!visited.has(v)) {
+                        visited.add(v);
+                        queue.push(v);
+                    }
+                }
+            }
+            return visited.size === n;
+        }
+        
+        function isBipartite(graph) {
+            const n = graph.nodes.length;
+            const adj = Array.from({ length: n }, () => []);
+            graph.edges.forEach(edge => {
+                const u = typeof edge.source === 'object' ? edge.source.id : edge.source;
+                const v = typeof edge.target === 'object' ? edge.target.id : edge.target;
+                adj[u].push(v);
+                adj[v].push(u);
+            });
+            const colors = new Array(n).fill(-1); 
+            for (let startNode = 0; startNode < n; startNode++) {
+                if (colors[startNode] === -1) {
+                    const queue = [startNode];
+                    colors[startNode] = 0;
+                    let head = 0;
+                    while(head < queue.length) {
+                        const u = queue[head++];
+                        for (const v of adj[u]) {
+                            if (colors[v] === -1) {
+                                colors[v] = 1 - colors[u];
+                                queue.push(v);
+                            } else if (colors[v] === colors[u]) {
+                                return false; 
+                            }
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        function getAdjacencyMatrix(nodes, edges) {
+            const n = nodes.length;
+            const matrix = Array.from({ length: n }, () => Array(n).fill(0));
+            edges.forEach(edge => {
+                const u = typeof edge.source === 'object' ? edge.source.id : edge.source;
+                const v = typeof edge.target === 'object' ? edge.target.id : edge.target;
+                matrix[u][v] = 1;
+                matrix[v][u] = 1;
+            });
+            return matrix;
+        }
+
+        // --- D3 Visualization Logic ---
+        const colorScale = d3.scaleOrdinal(d3.schemeCategory10).domain([0, 1, 2]);
+        
+        if (viz.graphSimulation) viz.graphSimulation.stop();
+
+        function drawGraph({ nodes, edges }) {
+            const container = d3.select("#graph-container");
+            if (!viz.graphSvg) {
+                viz.graphSvg = container.append("svg").attr("width", "100%").attr("height", "100%");
+            }
+            const svg = viz.graphSvg;
+            svg.selectAll("*").remove();
+            const rect = container.node().getBoundingClientRect();
+            const width = rect.width;
+            const height = rect.height;
+            svg.attr("viewBox", [-width / 2, -height / 2, width, height]);
+            viz.graphSimulation = d3.forceSimulation(nodes)
+                .force("link", d3.forceLink(edges).id(d => d.id).distance(60))
+                .force("charge", d3.forceManyBody().strength(-200))
+                .force("center", d3.forceCenter(0, 0));
+            const link = svg.append("g").attr("class", "graph-link").selectAll("line").data(edges).join("line");
+            const node = svg.append("g").selectAll("circle").data(nodes).join("circle")
+                .attr("r", 10).attr("class", "graph-node").attr("fill", d => colorScale(d.color)).call(drag(viz.graphSimulation));
+            node.append("title").text(d => `Node ${d.id}\nColor: ${d.color}`);
+            viz.graphSimulation.on("tick", () => {
+                link.attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+                node.attr("cx", d => d.x).attr("cy", d => d.y);
+            });
+        }
+
+        function drag(simulation) {
+            function dragstarted(event) { if (!event.active) simulation.alphaTarget(0.3).restart(); event.subject.fx = event.subject.x; event.subject.fy = event.subject.y; }
+            function dragged(event) { event.subject.fx = event.x; event.subject.fy = event.y; }
+            function dragended(event) { if (!event.active) simulation.alphaTarget(0); event.subject.fx = null; event.subject.fy = null; }
+            return d3.drag().on("start", dragstarted).on("drag", dragged).on("end", dragended);
+        }
+        
+        function displayEigenvalueList(eigenPairs, nodes) {
+            const container = d3.select("#eigen-list-container");
+            container.selectAll("*").remove();
+            const list = container.append("ul").attr("class", "space-y-1");
+
+            list.selectAll("li")
+                .data(eigenPairs)
+                .join("li")
+                .attr("class", "eigen-list-item")
+                .classed("active", (d, i) => i === 0) // Activate first item by default
+                .html(d => `<span class="font-medium">${d.value.toFixed(4)}</span>`)
+                .on("click", function(event, d) {
+                    list.selectAll("li").classed("active", false);
+                    d3.select(this).classed("active", true);
+                    drawEigenvector(d, nodes);
+                });
+        }
+
+        function drawEigenvector(eigenPair, nodes) {
+            const container = d3.select("#eigenvector-container");
+             if (!viz.eigenvectorG) {
+                const svg = container.append("svg").attr("width", "100%").attr("height", "100%");
+                viz.eigenvectorG = svg.append("g");
+            }
+            const g = viz.eigenvectorG;
+            g.selectAll("*").remove();
+
+            const rect = container.node().getBoundingClientRect();
+            const margin = { top: 20, right: 20, bottom: 30, left: 40 };
+            const width = rect.width - margin.left - margin.right;
+            const height = rect.height - margin.top - margin.bottom;
+            g.attr("transform", `translate(${margin.left}, ${margin.top})`);
+
+            const vectorData = eigenPair.vector.map((val, i) => ({
+                nodeId: i,
+                value: val,
+                color: nodes[i].color
+            }));
+
+            const maxAbsValue = d3.max(vectorData, d => Math.abs(d.value));
+            const xScale = d3.scaleLinear().domain([-maxAbsValue, maxAbsValue]).range([0, width]).nice();
+            const yScale = d3.scaleBand().domain(vectorData.map(d => d.nodeId)).range([0, height]).padding(0.2);
+
+            g.append("g").attr("transform", `translate(0, ${height})`).attr("class", "axis").call(d3.axisBottom(xScale).ticks(5));
+            g.append("g").attr("class", "axis").call(d3.axisLeft(yScale).tickFormat(d => `v${d}`));
+            g.append("line").attr("class", "zero-line").attr("x1", xScale(0)).attr("x2", xScale(0)).attr("y1", 0).attr("y2", height);
+
+            g.selectAll(".bar")
+                .data(vectorData)
+                .join("rect")
+                .attr("class", "bar")
+                .attr("y", d => yScale(d.nodeId))
+                .attr("height", yScale.bandwidth())
+                .attr("x", d => d.value < 0 ? xScale(d.value) : xScale(0))
+                .attr("width", d => Math.abs(xScale(d.value) - xScale(0)))
+                .attr("fill", d => colorScale(d.color))
+                .append("title").text(d => `Node ${d.nodeId}: ${d.value.toFixed(4)}`);
+        }
+
+
+        // --- Initial Load ---
+        runVisualization();
+    </script>
+</body>
+</html>

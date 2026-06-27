@@ -1,0 +1,29 @@
+# Core dependencies (used across most scripts in 3Color/)
+networkx
+numpy
+scipy
+matplotlib
+pandas
+seaborn
+cvxpy
+pycosat
+tqdm
+
+# Used by individual experiments
+sympy
+mpmath
+scikit-learn
+
+# GNN heuristic only (GNN3Coloring.py). Heavy install; skip if not running the GNN.
+torch
+torch_geometric
+
+# Optional extras used by a few scripts:
+#   gudhi    -> PersistentHomology.py
+#   moviepy  -> VideoCreator.py (animation export)
+#   imageio  -> animation / GIF export
+#   Pillow   -> image handling
+# gudhi
+# moviepy
+# imageio
+# Pillow

@@ -1,0 +1,14 @@
+{
+  "n": 7,
+  "p": 0.2,
+  "seed": 10035210,
+  "num_solutions": 78,
+  "kappa": 1.5,
+  "epsilon": 0.55,
+  "H_stats": {
+    "num_comps": 8,
+    "largest_comp_frac": 0.4230769230769231,
+    "phi_approx": 0.0,
+    "avg_degree": 2.4615384615384617
+  }
+}

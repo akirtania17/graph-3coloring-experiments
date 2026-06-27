@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Large generated video artifact (kept out of the repo; the PNG/GIF stills remain)
+# "3Color/Images/Large Failure Example.mp4" is the single largest file in the tree.
+*.mp4
+
+# License file for the SDP solver (machine-specific, not research evidence)
+mosek.lic
+
+# NOTE: result CSVs (results.csv, diagnostics_results.csv, kappa_*.csv, lambda_sweep.csv),
+# PNG/HTML visualizations, GIFs, and the small *.edgelist case files are research
+# evidence and are intentionally NOT ignored.

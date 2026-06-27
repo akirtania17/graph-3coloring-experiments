@@ -1,0 +1,5 @@
+n=9, p=0.25, seed=363430298
+kappa=2.500000, num_d1_pairs=1896
+lambda=0.40, epsilon=0.000000
+max_degree=5
+triangle_free=True

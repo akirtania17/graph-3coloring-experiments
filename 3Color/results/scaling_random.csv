@@ -1,0 +1,14 @@
+family,frozen,k_hat,mode,n,ok,p,t_hat,time
+random,0,0,sat-sample,60,True,0.06,10,0.19583630561828613
+random,0,0,sat-sample,60,True,0.06,12,0.2029709815979004
+random,0,0,sat-sample,60,True,0.06,12,0.24387264251708984
+random,0,0,sat-sample,60,True,0.06,11,0.20288443565368652
+random,0,0,sat-sample,60,True,0.08,14,0.30822038650512695
+random,0,0,sat-sample,60,True,0.08,15,0.22148633003234863
+random,0,0,sat-sample,60,True,0.08,16,0.23096156120300293
+random,0,0,sat-sample,60,True,0.08,14,0.2154080867767334
+random,0,0,sat-sample,60,True,0.1,16,0.2986788749694824
+random,0,0,sat-sample,80,True,0.06,18,0.3034627437591553
+random,0,0,sat-sample,80,True,0.06,22,0.3155355453491211
+random,0,0,sat-sample,80,True,0.06,16,0.2940669059753418
+random,0,0,sat-sample,80,True,0.06,18,0.30747079849243164
